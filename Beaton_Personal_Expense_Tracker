@@ -1,0 +1,245 @@
+#I attempted the extended level
+#Terminal Results (4 runs, starting with no expenses.csv file)
+#
+#Run 1 - First run, no file exists yet (os.path.exists() returned False,
+#so load_records() returned an empty list). Added 2 expenses, no search.
+#   ===== Your Expense Records =====
+#   No expenses on record yet.
+#
+#   How many expenses do you want to add? 2
+#   --- Expense 1 ---
+#   Description: Grocery shopping
+#   Amount: 87.45
+#   Category: Food
+#   --- Expense 2 ---
+#   Description: Monthly gym membership
+#   Amount: 49.99
+#   Category: Health
+#
+#   ===== Updated Expense Records =====
+#   Date         Description                    Amount    Category
+#   -----------------------------------------------------------------
+#   2026-12-11   Grocery shopping               $87.45    Food
+#   2026-12-11   Monthly gym membership         $49.99    Health
+#
+#   Would you like to search your expenses? (yes/no) no
+#
+#   ===== Spending by Category =====
+#   Food           $   87.45
+#   Health         $   49.99
+#   ================================
+#
+#   Thank you for using Expense Tracker. Goodbye!
+#
+#Run 2 - Both records from Run 1 were loaded back (persistence works).
+#Added 3 more: "Fast food lunch" 12.85 Fast Food, "Bus pass for the whole
+#month of December" 28.50 Transport (cut to 30 characters), and
+#"Dinner groceries" 54.85 Food. Searched for "food".
+#   ===== Updated Expense Records =====
+#   Date         Description                    Amount    Category
+#   -----------------------------------------------------------------
+#   2026-12-11   Grocery shopping               $87.45    Food
+#   2026-12-11   Monthly gym membership         $49.99    Health
+#   2026-12-11   Fast food lunch                $12.85    Fast Food
+#   2026-12-11   Bus pass for the whole month o $28.50    Transport
+#   2026-12-11   Dinner groceries               $54.85    Food
+#
+#   Would you like to search your expenses? (yes/no) yes
+#   Enter a keyword: food
+#
+#   ===== Search Results for "food" =====
+#   Date         Description                    Amount    Category
+#   -----------------------------------------------------------------
+#   2026-12-11   Grocery shopping               $87.45    Food
+#   2026-12-11   Fast food lunch                $12.85    Fast Food
+#   2026-12-11   Dinner groceries               $54.85    Food
+#
+#   ===== Spending by Category =====
+#   Food           $  142.30
+#   Health         $   49.99
+#   Transport      $   28.50
+#   Fast Food      $   12.85
+#   ================================
+#
+#   Thank you for using Expense Tracker. Goodbye!
+#
+#   - Search: "food" matched "Food" and "Fast Food" regardless of case.
+#   - Totals: the two Food expenses (87.45 + 54.85) were combined into one
+#     tuple, 142.30, and the highest total is listed first.
+#
+#Run 3 - Added 0 expenses (the for loop ran zero times, records unchanged).
+#Searched for "pizza", which has no matches.
+#   Would you like to search your expenses? (yes/no) yes
+#   Enter a keyword: pizza
+#
+#   ===== Search Results for "pizza" =====
+#   No expenses found matching "pizza".
+#
+#   (category totals printed the same as Run 2)
+#
+#   Thank you for using Expense Tracker. Goodbye!
+#
+#Run 4 - Corrupted the file by adding the line "2026-12-11,Broken record"
+#(only 2 fields). The except clause caught the error and finally still ran.
+#   ===== Your Expense Records =====
+#   Date         Description                    Amount    Category
+#   -----------------------------------------------------------------
+#   2026-12-11   Grocery shopping               $87.45    Food
+#   2026-12-11   Monthly gym membership         $49.99    Health
+#   2026-12-11   Fast food lunch                $12.85    Fast Food
+#   2026-12-11   Bus pass for the whole month o $28.50    Transport
+#   2026-12-11   Dinner groceries               $54.85    Food
+#
+#   Sorry, something went wrong while running the Expense Tracker.
+#   Error details: list index out of range
+#
+#   Thank you for using Expense Tracker. Goodbye!
+#
+#All columns lined up for short, medium and 30-character descriptions.
+# -----------------------------------------------------------------------
+
+#Step 1: Import the modules
+import os
+import csv
+import datetime
+
+
+#Function 1: build one expense record as a list of four fields
+def build_record(description, amount, category):
+    today = str(datetime.date.today())
+    short_description = description[:30]
+    formatted_amount = f"{amount:.2f}"
+    return [today, short_description, formatted_amount, category]
+
+
+#Function 2: read all saved expenses from the CSV file into a list of lists
+def load_records(filename):
+    if not os.path.exists(filename):
+        return []
+    rows = []
+    try:
+        #newline="" stops the csv module from adding blank lines on Windows
+        with open(filename, "r", newline="") as expense_file:
+            reader = csv.reader(expense_file)
+            for row in reader:
+                if len(row) != 0:
+                    rows.append(row)
+    except FileNotFoundError:
+        return []
+    #skip the header row
+    return rows[1:]
+
+
+#Function 3: print all expenses in aligned columns
+def display_records(records):
+    if len(records) == 0:
+        print("No expenses on record yet.")
+    else:
+        print(f"{'Date':<13}{'Description':<31}{'Amount':<10}{'Category'}")
+        print("-" * 65)
+        for record in records:
+            amount_text = f"${record[2]}"
+            print(f"{record[0]:<13}{record[1]:<31}{amount_text:<10}{record[3]}")
+
+
+#Function 4: return only the records whose description or category contains the keyword
+def search_expenses(records, keyword):
+    matches = []
+    keyword = keyword.lower()
+    for record in records:
+        if keyword in record[1].lower() or keyword in record[3].lower():
+            matches.append(record)
+    return matches
+
+
+#Helper for sorting: give back the total from a (category, total) tuple
+def get_total(category_total):
+    return category_total[1]
+
+
+#Function 5: add up the amounts for each category, highest total first
+def calculate_totals(records):
+    totals = []
+    for record in records:
+        category = record[3]
+        amount = float(record[2])
+        found = False
+        #look for this category in the totals built so far
+        for index in range(len(totals)):
+            if totals[index][0] == category:
+                totals[index] = (category, totals[index][1] + amount)
+                found = True
+        if not found:
+            totals.append((category, amount))
+    totals.sort(key=get_total, reverse=True)
+    return totals
+
+
+#Function 6: add one record to the end of the CSV file
+def save_record(filename, record):
+    file_is_new = not os.path.exists(filename)
+    with open(filename, "a", newline="") as expense_file:
+        writer = csv.writer(expense_file)
+        #a brand-new file gets a header row first
+        if file_is_new:
+            writer.writerow(["Date", "Description", "Amount", "Category"])
+        writer.writerow(record)
+
+
+try:
+    #Steps 2 and 3: load and display the saved expenses
+    records = load_records("expenses.csv")
+    print("===== Your Expense Records =====")
+    display_records(records)
+    print()
+
+    #Step 4: ask how many expenses to add, then collect each one
+    expense_count = int(input("How many expenses do you want to add? "))
+    for expense_number in range(1, expense_count + 1):
+        print()
+        print(f"--- Expense {expense_number} ---")
+        description = input("Description: ").strip()
+        amount = float(input("Amount: "))
+        category = input("Category: ").strip()
+
+        #Step 5: build the record and save it to the file
+        record = build_record(description, amount, category)
+        save_record("expenses.csv", record)
+
+    #Step 6: load and display the full updated list
+    print()
+    print("===== Updated Expense Records =====")
+    all_records = load_records("expenses.csv")
+    display_records(all_records)
+
+    #Search: ask for a keyword and show the matching records
+    print()
+    search_choice = input("Would you like to search your expenses? (yes/no) ").strip().lower()
+    if search_choice == "yes":
+        keyword = input("Enter a keyword: ").strip()
+        matches = search_expenses(all_records, keyword)
+        print()
+        print(f'===== Search Results for "{keyword}" =====')
+        if len(matches) == 0:
+            print(f'No expenses found matching "{keyword}".')
+        else:
+            display_records(matches)
+
+    #Totals: show how much was spent in each category
+    totals = calculate_totals(all_records)
+    print()
+    print("===== Spending by Category =====")
+    if len(totals) == 0:
+        print("No expenses to total yet.")
+    for category_total in totals:
+        print(f"{category_total[0]:<15}${category_total[1]:>8.2f}")
+    print("================================")
+
+except Exception as error:
+    print()
+    print("Sorry, something went wrong while running the Expense Tracker.")
+    print(f"Error details: {error}")
+
+finally:
+    print()
+    print("Thank you for using Expense Tracker. Goodbye!")
