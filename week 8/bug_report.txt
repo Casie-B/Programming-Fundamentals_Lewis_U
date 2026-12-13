@@ -1,0 +1,93 @@
+Student Record Management System - Bug Report
+NB:- the line numbers used are refering to the original student_records.py file
+Bugs are listed in the order that they were fixed. Crash bugs first, then logic
+bugs, then subtle bugs as recommended.
+
+Bug #: 1
+Type: Crash
+Line(s): 69
+Original: csv_file.close()
+Fixed: csv_file.close() moved to after the "for row in csv_reader:" loop (after line 86)
+Symptom: Choosing Option 1 crashed the program with "ValueError: I/O operation on closed file."
+Explanation: csv.DictReader reads from the file only while the loop runs, so the file must stay open until every row has been read. Closing it after the loop lets the rows be read first.
+
+Bug #: 2
+Type: Crash
+Line(s): 149
+Original: print(f"  Student ID    : {found_student['Student_ID']}")
+Fixed: print(f"  Student ID    : {found_student['StudentID']}")
+Symptom: Every successful search crashed the program with "KeyError: 'Student_ID'".
+Explanation: Each record dictionary stores the ID under the key "StudentID" (no underscore). Using the same key spelling as the CSV header finds the value.
+
+Bug #: 3
+Type: Logic
+Line(s): 67 (missing line before it)
+Original: csv_file = open(csv_filename, newline="")
+Fixed: student_records = []
+       csv_file = open(csv_filename, newline="")
+Symptom: Loading the CSV a second time added the same 10 records again, giving 20 records with duplicates.
+Explanation: The list was never emptied before loading, so new rows were added to the old ones. Resetting the list to empty first means each load starts fresh.
+
+Bug #: 4
+Type: Logic
+Line(s): 86-89 (csv_loaded is never set to True; it is only set to False on line 22)
+Original: student_records.append(student_record)
+
+        print()
+Fixed: student_records.append(student_record)
+
+        csv_file.close()
+        csv_loaded = True
+
+        print()
+Symptom: After a successful load, Options 2 and 3 still said "No data loaded. Please use Option 1 to read a CSV file first."
+Explanation: Options 2 and 3 check the csv_loaded flag, which stayed False forever. Setting it to True after the rows are loaded tells the rest of the program that data is available.
+
+Bug #: 5
+Type: Logic
+Line(s): 106-116
+Original: row_number = 1 (set once, never increased inside the "for current_student in student_records:" loop)
+Fixed: row_number = row_number + 1 added as the last line inside the loop, after the print()
+Symptom: Option 2 numbered every row as 1 instead of 1 to 10.
+Explanation: The counter has to go up by one after each row is printed. Adding the increment inside the loop gives each row the next number.
+
+Bug #: 6
+Type: Logic
+Line(s): 159
+Original: elif menu_choice == 4:
+Fixed: elif menu_choice == "4":
+Symptom: Choosing Option 4 printed "'4' is not a valid option." and the program never exited.
+Explanation: input() always returns a string, and the string "4" is never equal to the integer 4. Comparing against the string "4" matches what the user typed.
+
+Bug #: 7
+Type: Logic
+Line(s): 135
+Original: while search_index <= len(student_records):
+Fixed: while search_index < len(student_records):
+Symptom: Searching for an ID that does not exist (for example S9999) crashed with "IndexError: list index out of range" instead of printing the not-found message.
+Explanation: List positions run from 0 to len - 1, so the loop must stop before search_index reaches len. Using < instead of <= keeps the index inside the list.
+
+Bug #: 8
+Type: Logic
+Line(s): 133 (missing line after it)
+Original: search_index = 0
+Fixed: search_index = 0
+            found_student = None
+Symptom: After a successful search (S1001), searching for a missing ID (S9999) showed Alice Johnson's record again instead of "No student found".
+Explanation: found_student kept the result of the previous search. Resetting it to None at the start of every search means an old match cannot be reported for a new ID.
+
+Bug #: 9
+Type: Subtle
+Line(s): 136
+Original: if student_records[search_index]["StudentID"].upper() == search_id:
+Fixed: if student_records[search_index]["StudentID"].upper() == search_id.upper():
+Symptom: Searching with a lowercase ID such as s1005 reported "No student found" even though S1005 exists.
+Explanation: Only the stored ID was changed to upper case, so "S1005" was compared with "s1005". Converting both sides to upper case makes the search case-insensitive.
+
+Bug #: 10
+Type: Subtle
+Line(s): 138
+Original: search_index = len(student_records)  - 1      # Force loop to end
+Fixed: search_index = len(student_records)           # Force loop to end
+Symptom: Searching for the last student (S1010) never finished: the loop kept matching the last record forever, so the program froze. (With Bug 7 still present, a match instead pushed the index past the end and caused an IndexError.)
+Explanation: Setting the index to len - 1 points it back at the last record, so the loop does not end. Setting it to len makes the loop condition false and stops the search straight after a match.
